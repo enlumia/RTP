@@ -1,0 +1,6 @@
+{
+  "experiment": "Single-GPU RTP efficiency aggregation",
+  "input": "formal RTP run directory",
+  "reported_metrics": ["total execution wall time (s)", "mean per-sample wall time (s)", "peak process-local CUDA memory", "crop-observation forwards", "answer forwards"],
+  "excluded_metrics": ["answer accuracy"]
+}

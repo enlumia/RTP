@@ -1,0 +1,6 @@
+{
+  "experiment": "Localization evaluation",
+  "input": "RTP results.jsonl and frozen target annotations",
+  "reported_metrics": ["target-purity precision", "union GT-coverage recall", "average crops", "Cov@50", "single-crop GT@50"],
+  "aggregation": "equal question weight"
+}

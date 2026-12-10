@@ -1,0 +1,11 @@
+{
+  "selected_layer": 17,
+  "sigma": 2.0,
+  "alpha": 0.6,
+  "max_tiles_per_view": 36,
+  "cycle_times": 1,
+  "do_sample": false,
+  "temperature": 0,
+  "entity_max_new_tokens": 64,
+  "final_max_new_tokens": 1024
+}

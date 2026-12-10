@@ -1,0 +1,13 @@
+{
+  "experiment": "Validation-set hyperparameter selection for HSAR residual strength",
+  "dataset": "RefCOCO+ validation",
+  "source_repository": "https://huggingface.co/datasets/lmms-lab/RefCOCOplus",
+  "source_commit": "a283082593c437efc2bb9876d43bc3075cd914fe",
+  "seed": 123,
+  "samples": 300,
+  "strata": {"small": 100, "medium": 100, "large": 100},
+  "backbones": ["qwen25", "qwen3", "internvl3"],
+  "lambda_values": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
+  "selection_rule": "maximize the unweighted harmonic mean of LocAcc@0.5, GT@50, and one minus mean union area ratio; break exact ties by smaller area then smaller lambda",
+  "stage1_only": true
+}

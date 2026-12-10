@@ -1,0 +1,20 @@
+{
+  "experiment": "Conditioned joint-sufficiency analysis",
+  "backbone": "InternVL3-8B",
+  "dataset": "HR-Bench-4K",
+  "input": "paired Independent-roles and Full-PSP selector records from one frozen HSAR candidate run",
+  "independent_variant_aliases": [
+    "independent_roles"
+  ],
+  "full_psp_variant_aliases": [
+    "full_psp"
+  ],
+  "posterior": "Full-PSP finite-witness posterior",
+  "joint_coverage_threshold": 0.5,
+  "condition_timing": "computed from frozen candidate odds before answer decoding or answer labels",
+  "invariants": [
+    "candidate packet, isolated-crop odds, renderer, decoder, and parser are fixed",
+    "Full PSP packet is a strict role-tagged superset on every violating row",
+    "Independent roles and Full PSP select identical packets and answers on every satisfying row"
+  ]
+}

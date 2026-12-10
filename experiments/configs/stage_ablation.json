@@ -1,0 +1,6 @@
+{
+  "experiment": "Cross-stage ablation",
+  "conditions": ["HSAR candidate packet", "RTP packet after PSP"],
+  "frozen_components": ["backbone", "HSAR candidates", "isolated-crop observations", "renderer", "answer decoder"],
+  "reported_metrics": ["answer accuracy (%)", "average crops", "removed (%)"]
+}

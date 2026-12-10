@@ -1,0 +1,6 @@
+{
+  "experiment": "PSP selector ablation",
+  "variants": ["all_hsar_crops", "uniform_cardinality_prior", "independent_roles", "full_psp"],
+  "frozen_inputs": ["HSAR candidate packet", "isolated-crop observations", "renderer", "decoder", "question"],
+  "changed_component": "selector action rule only"
+}

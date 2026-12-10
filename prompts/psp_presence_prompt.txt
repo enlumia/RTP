@@ -1,0 +1,4 @@
+The supplied image is one candidate crop.
+Target visual role: {role}
+Return Y only if the target visual role is visibly present in this crop. Otherwise return N.
+Answer with exactly one symbol: Y or N.

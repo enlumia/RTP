@@ -1,0 +1,27 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+outputs/
+image_cache/
+evidence_cache/
+crop_cache/
+models/
+data/VStar/
+data/HR-Bench-4K/
+data/HR-Bench-8K/
+
+# Generated inference and analysis artifacts
+results/
+logs/
+runs/
+checkpoints/
+*.jsonl
+*.log
+*.npz
+*.npy
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+case_SPAR_*.png
+*_result_transparent_bg*.png

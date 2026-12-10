@@ -1,0 +1,32 @@
+cff-version: 1.2.0
+message: "If you use RTP, please cite the accompanying paper."
+type: software
+title: "RTP: Recall Then Prune for the Recall–Interference Paradox in High-Resolution MLLMs"
+authors:
+  - family-names: Li
+    given-names: Enzhao
+  - family-names: Wang
+    given-names: Xing
+  - family-names: Kou
+    given-names: Yan
+  - family-names: Xu
+    given-names: Zongben
+license: MIT
+repository-code: "https://github.com/enlumia/RTP"
+url: "https://github.com/enlumia/RTP"
+version: "1.0.0"
+date-released: 2026-12-10
+preferred-citation:
+  type: conference-paper
+  title: "RTP: Recall Then Prune for the Recall–Interference Paradox in High-Resolution MLLMs"
+  authors:
+    - family-names: Li
+      given-names: Enzhao
+    - family-names: Wang
+      given-names: Xing
+    - family-names: Kou
+      given-names: Yan
+    - family-names: Xu
+      given-names: Zongben
+  collection-title: "Proceedings of the AAAI Conference on Artificial Intelligence"
+  year: 2027

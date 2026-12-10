@@ -1,0 +1,15 @@
+{
+  "experiment": "Attention-only alpha sweep for the recall-interference analysis",
+  "preset": "qwen3_vstar",
+  "grid_parameter": "alpha",
+  "values": [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9],
+  "hsar_variant": "attention_only",
+  "frozen_shared_settings": {
+    "attention_layer": 19,
+    "hidden_layers": [9, 19, 29],
+    "sigma": 3.0,
+    "lambda": 0.6,
+    "component_limit_per_role": 100,
+    "selector": "PSP"
+  }
+}

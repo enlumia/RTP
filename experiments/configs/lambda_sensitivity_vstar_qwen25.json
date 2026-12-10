@@ -1,0 +1,7 @@
+{
+  "experiment": "RTP residual-strength sensitivity on V* with Qwen2.5-VL-7B",
+  "preset": "qwen25_vstar",
+  "grid_parameter": "lambda",
+  "values": [0.0, 0.2, 0.4, 0.6, 0.8, 1.0],
+  "hsar_variant": "full_hsar"
+}

@@ -1,0 +1,5 @@
+The supplied image is one candidate crop for a target visual role.
+Target visual role: {role}
+{question}
+Return X if the crop does not visibly contain the target role or does not provide enough visual evidence for the question. Otherwise return the answer option letter.
+Answer with exactly one symbol from: {ordered_option_symbols}, X.
