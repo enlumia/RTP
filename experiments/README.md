@@ -208,6 +208,12 @@ use the same 169 V* questions, three seeds and 224 × 224 crops. For each
 question and seed, the first `k` distractors form a nested sequence. PSP
 receives neither the correct answer nor the target/distractor labels.
 
+Pass the same protocol JSON to the runner and the summary command. The
+summary checks every configured seed, condition, crop count and question ID.
+For a pilot run on a subset, omit `--config` when summarizing. Each seed
+must still cover the same conditions and questions. Use separate output
+directories for each checkpoint.
+
 ### Table A11 — Full interference curve
 
 Use the [nine-point configuration](configs/interference_curve_full_strict169.json)
@@ -225,6 +231,7 @@ for seed in 20260707 20260717 20260727; do
     --output-dir outputs/a11_seed_${seed} --seed ${seed}
 done
 python experiments/interference/summarize.py \
+  --config experiments/configs/interference_curve_full_strict169.json \
   --runs outputs/a11_seed_20260707 outputs/a11_seed_20260717 outputs/a11_seed_20260727 \
   --output outputs/a11_summary.json
 ```
@@ -244,6 +251,7 @@ for seed in 20260707 20260717 20260727; do
     --output-dir outputs/interference_controls_seed_${seed} --seed ${seed}
 done
 python experiments/interference/summarize.py \
+  --config experiments/configs/interference_semantic_controls_strict169.json \
   --runs outputs/interference_controls_seed_20260707 outputs/interference_controls_seed_20260717 outputs/interference_controls_seed_20260727 \
   --output outputs/interference_controls_summary.json
 ```
@@ -265,6 +273,7 @@ for size in 3B 7B; do
       --output-dir "outputs/a18_${size}_seed_${seed}" --seed "${seed}"
   done
   python experiments/interference/summarize.py \
+    --config experiments/configs/interference_curve_strict169.json \
     --runs "outputs/a18_${size}_seed_20260707" "outputs/a18_${size}_seed_20260717" "outputs/a18_${size}_seed_20260727" \
     --output "outputs/a18_${size}_summary.json"
 done
@@ -386,3 +395,15 @@ with multiple conditions, use `--variant` to select one condition and set
 `--answer-key answer`. For transfer, dotted fields such as `arms.full.answer`
 and `arms.base.answer` are supported. `paired.py` also provides the bootstrap,
 exact sign-flip and Holm functions for comparisons across aligned runs.
+
+Appendix C.5 uses 20,000 paired bootstrap draws for stage and transfer
+comparisons (the default). For HiDe versus RTP on V*, use 50,000 draws.
+For example, given a JSONL with one aligned pair per question and fields
+`id`, `gt`, `image`, `hide_answer` and `psp_answer`, run
+
+```bash
+python experiments/statistics/summarize.py \
+  --input outputs/vstar_aligned.jsonl \
+  --answer-key psp_answer --baseline-key hide_answer --group-key image \
+  --draws 50000 --output outputs/vstar_hide_vs_rtp.json
+```

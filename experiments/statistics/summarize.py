@@ -28,8 +28,10 @@ def main():
     p.add_argument('--variant',help='Filter a replay JSONL to one variant before scoring')
     p.add_argument('--baseline-key',help='Optional baseline answer in the same paired rows')
     p.add_argument('--group-key',help='Required for paired analysis; field identifying a source image')
+    p.add_argument('--draws',type=int,default=20000,help='Paired bootstrap draws (default 20000, use 50000 for HiDe vs. RTP on V*)')
     p.add_argument('--output',type=Path,required=True)
     a=p.parse_args()
+    if a.draws < 1:p.error('--draws must be positive')
     if a.baseline_key and not a.group_key:p.error('--baseline-key requires an explicit --group-key')
     rows=[json.loads(line) for line in a.input.open() if line.strip()]
     if a.variant is not None:rows=[r for r in rows if str(r.get('variant'))==a.variant]
@@ -44,7 +46,8 @@ def main():
         from paired import paired
         baseline,correct=evaluate(rows,a.baseline_key,a.gt_key)
         groups=[str(field(r,a.group_key)) for r in rows]
-        out.update(baseline_key=a.baseline_key,baseline=baseline,group_key=a.group_key,paired=paired(correct,answers,groups))
+        out.update(baseline_key=a.baseline_key,baseline=baseline,group_key=a.group_key,
+                   bootstrap_draws=a.draws,paired=paired(correct,answers,groups,draws=a.draws))
     a.output.parent.mkdir(parents=True,exist_ok=True)
     a.output.write_text(json.dumps(out,indent=2)+'\n')
     print(a.output)
