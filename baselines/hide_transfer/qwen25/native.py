@@ -59,16 +59,16 @@ def main():
         return original_save(self,fp,*args,**kwargs)
     Image.Image.save=save_without_debug
     dump(out/'environment.json',dict(time_utc=now(),torch=torch.__version__,transformers=transformers.__version__,gpu=torch.cuda.get_device_name(0),model_path=CONFIG['model'],source_code=str(source),native_attention_layer=15,sigma=3,alpha=.7,max_pixels=16384,greedy_max_tokens=1024,entity_prompt='Native once_infer receives the complete normalized MCQ, unchanged from released baseline.',final_prompt='Native suffix preserved; differs from RTP strict-uppercase suffix.',debug_write_suppression='case_SPAR PNG side effects only; CPU pixel parity checked before queue.'))
-    done={r['id'] for r in read(out/'results.jsonl')};progress('hide',state='running',completed=len(done),expected=606)
+    done={r['id'] for r in read(out/'results.jsonl')};progress('hide',state='running',completed=len(done),expected=len(rows))
     for row in rows[:args.limit]:
         sid=row['id']
         if sid in done:continue
         guard();assert sha(row['image'])==row['image_sha256'];torch.cuda.empty_cache();torch.cuda.reset_peak_memory_stats()
         timings.clear();forwards.clear();generations.clear();measurement.clear();search_input.clear();stage['name']='native_setup'
-        progress('hide',state='running',completed=len(done),expected=606,current_id=sid)
+        progress('hide',state='running',completed=len(done),expected=len(rows),current_id=sid)
         item=dict(id=sid,Text=row['Text'],image=row['image']);messages=[dict(role='user',content=[dict(type='image',image=row['image'])])]
         assert not {'gt','bbox','gt_boxes_raw','geometry_boxes','crop_image'}&set(item)
-        result=dict(id=sid,gt=row['gt'],image=row['image'],image_sha256=row['image_sha256'],image_rgb_sha256=row['image_rgb_sha256'])
+        result=dict(id=sid,gt=row['gt'],image=row['image'],image_sha256=row['image_sha256'],image_rgb_sha256=row['rgb_cluster'],rgb_cluster=row['rgb_cluster'],cell=row['cell'])
         start=time.perf_counter()
         try:
             values=native.once_infer(model,processor,item,messages,[row['image']],[row['image']],row['Text'],[3],[.7])['3']['0.7']
@@ -83,7 +83,7 @@ def main():
                     path=folder/f'final_crop_{j}.img'
                     if not path.exists():
                         with path.open('xb') as f:f.write(data)
-                    with Image.open(io.BytesIO(data)) as im:payload.append(dict(mode=im.mode,size=list(im.size),sha256=digest(im.tobytes()),encoded_sha256=digest(data),path=str(path)))
+                    with Image.open(io.BytesIO(data)) as im:payload.append(dict(render_signature(im),encoded_sha256=digest(data),path=str(path)))
             arrays={};mapmeta=[]
             for image_idx,tokenmaps in maps.items():
                 for tokenidx,entry in tokenmaps.items():
@@ -95,9 +95,9 @@ def main():
             append(out/'results.jsonl',result);done.add(sid);del values,maps,arrays,crops
         except BaseException as e:
             result.update(status='error',error_type=type(e).__name__,error=str(e),traceback=traceback.format_exc());append(out/'failures.jsonl',result);raise
-        progress('hide',state='running',completed=len(done),expected=606,current_id=sid,last_seconds=elapsed)
-        print(json.dumps(dict(id=sid,completed=len(done),expected=606,seconds=round(elapsed,2))),flush=True);gc.collect()
+        progress('hide',state='running',completed=len(done),expected=len(rows),current_id=sid,last_seconds=elapsed)
+        print(json.dumps(dict(id=sid,completed=len(done),expected=len(rows),seconds=round(elapsed,2))),flush=True);gc.collect()
     if args.limit:
-        progress('hide',state='smoke_complete',completed=len(done),expected=606);return
-    assert len(done)==606;progress('hide',state='complete',completed=606,expected=606)
+        progress('hide',state='smoke_complete',completed=len(done),expected=len(rows));return
+    assert done=={r['id'] for r in rows};progress('hide',state='complete',completed=len(rows),expected=len(rows))
 if __name__=='__main__':main()

@@ -1,8 +1,9 @@
 """Answer-blind reconstruction of native Qwen2.5 HiDe components by entity role."""
 from pathlib import Path
 import os
-import base64,hashlib,json,sys,traceback,collections
+import base64,json,sys,traceback,collections
 from PIL import Image
+from common import render_signature
 ROOT=Path(os.environ['RTP_NATIVE_WORKDIR'])
 REL=Path(__file__).resolve().parents[3]
 HIDE=REL/'baselines/hide/qwen25'
@@ -13,7 +14,6 @@ PREFIX='Search the following entities in the images: '
 def read(p):return [json.loads(s) for s in Path(p).read_text().splitlines() if s.strip()]
 def dump(p,x):
     q=Path(p);tmp=q.with_suffix(q.suffix+'.tmp');tmp.write_text(json.dumps(x,ensure_ascii=False,indent=2)+'\n');tmp.replace(q)
-def sig(im):return hashlib.sha256(str((im.mode,im.size)).encode()+im.tobytes()).hexdigest()
 def split_roles(text):
     out=[];start=0
     for i,ch in enumerate(text):
@@ -58,7 +58,7 @@ def replay_signature(image_path,boxes):
     for encoded in crops or []:
         payload=base64.b64decode(encoded.split(',',1)[1])
         from io import BytesIO
-        with Image.open(BytesIO(payload)) as im:result.append(dict(mode=im.mode,size=list(im.size),sha256=hashlib.sha256(im.tobytes()).hexdigest()))
+        with Image.open(BytesIO(payload)) as im:result.append(render_signature(im))
     return result
 
 def reconstruct(row,hide):
@@ -136,8 +136,9 @@ def reconstruct(row,hide):
     return dict(id=sid,eligible=eligible,reason=';'.join(reasons) if reasons else None,roles=roles,fallback_role=fallback,entries=entries,role_counts=role_counts,role_mapping=mapping,unassigned_component_tokens=unassigned,missing_roles=missing,invalid_components=invalid,entity_reconstruction_exact=stream_ok,full_candidate_crop_parity=parity,rendered_signature=rendered,baseline_signature=[{k:x[k] for k in ['mode','size','sha256']} for x in (hide.get('render_payload') or [])],render_error=render_error)
 
 def main():
-    manifest=json.loads((ROOT/'manifest606.json').read_text())['rows'];hide_rows=read(ROOT/'qwen25_hide/results.jsonl')
-    assert len(manifest)==len(hide_rows)==606 and len({r['id'] for r in hide_rows})==606
+    manifest=json.loads((ROOT/'manifest.json').read_text())['rows'];hide_rows=read(ROOT/'qwen25_hide/results.jsonl')
+    if len(manifest)!=len(hide_rows) or {r['id'] for r in manifest}!={r['id'] for r in hide_rows}:
+        raise ValueError('Incomplete or duplicate native HiDe predictions')
     hides={r['id']:r for r in hide_rows};out=[]
     for i,row in enumerate(manifest,1):
         h=hides[row['id']]

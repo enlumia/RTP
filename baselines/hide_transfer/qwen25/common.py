@@ -17,8 +17,13 @@ def module(name,path):
     spec=importlib.util.spec_from_file_location(name,path);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
 def guard():
     assert shutil.disk_usage(ROOT).free>1024**3,'Free disk below1GiB; stopping without deleting source/results'
+def render_signature(image):
+    """Match the native HiDe payload, which stores mode and size separately."""
+    return dict(mode=image.mode, size=list(image.size), sha256=digest(image.tobytes()))
+
+
 def manifest():
-    rows=load(ROOT/'manifest606.json')['rows']
+    rows=load(ROOT/'manifest.json')['rows']
     for row in rows:assert sha(row['image'])==row['image_sha256'],row['id']
     return rows
 

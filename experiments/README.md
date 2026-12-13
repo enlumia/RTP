@@ -295,35 +295,63 @@ Frozen configuration: [experiments/configs/efficiency.json](configs/efficiency.j
 
 ## Fixed-Preset Transfer
 
-Prepare the original ZoomBench `test.parquet` or TreeBench `TreeBench.tsv`
-using the included ID, question and image-hash manifests. Dataset sources and
-versions are listed in [data/README.md](../data/README.md).
+Table 2 uses the same prepared questions for Base, HiDe, HiDe+PSP and RTP.
+Prepare each dataset once using the [original files](../data/README.md).
+Preparation checks the frozen IDs, options, labels and image hashes.
 
 ```bash
 python experiments/transfer/prepare.py --dataset tree \
   --source /path/to/TreeBench.tsv --output-dir outputs/tree_data
-python experiments/transfer/run.py --dataset tree --backbone internvl3 \
-  --manifest outputs/tree_data/manifest.json \
-  --model-path /path/to/InternVL3-8B --output-dir outputs/tree_internvl3
+python experiments/transfer/prepare.py --dataset zoom \
+  --source /path/to/test.parquet --output-dir outputs/zoom_data
 ```
 
-For ZoomBench, use `--dataset zoom --source /path/to/test.parquet` during
-preparation. Both backbones use the presets in `configs/transfer.json`.
-Run each backbone in a separate process. The manifest contains the full frozen
-subset; `--ids` on the inference runner restricts an execution check.
+| Dataset | Questions | Source images | `--cell` for Qwen2.5 | `--cell` for InternVL3 |
+|---|---:|---:|---|---|
+| ZoomBench | 606 | 582 | `zoom_qwen25` | `zoom_internvl3` |
+| TreeBench | 322 | 312 | `tree_qwen25` | `tree_internvl3` |
 
-For the native HiDe and HiDe+PSP transfer controls:
+For example, run TreeBench with InternVL3 using the same checkpoint for
+both commands. The RTP runner also evaluates Base. The HiDe runner maps
+native proposals to roles before applying PSP. If the mapping fails, the
+plug-in retains the native prediction and records the fallback.
 
 ```bash
+python experiments/transfer/run.py --dataset tree --backbone internvl3 \
+  --manifest outputs/tree_data/manifest.json --variants full \
+  --model-path /path/to/InternVL3-8B --output-dir outputs/tree_internvl3
 python baselines/hide_transfer/run.py --cell tree_internvl3 \
   --manifest outputs/tree_data/manifest.json \
-  --model-path /path/to/InternVL3-8B --output-dir outputs/hide_tree
+  --model-path /path/to/InternVL3-8B --output-dir outputs/hide_tree_internvl3
 ```
 
-The other implemented cell is `zoom_qwen25`, using its prepared manifest and
-Qwen2.5 checkpoint. The launcher runs native HiDe, role mapping and PSP in
-separate processes. When native components cannot be mapped to roles, the
-plug-in preserves the native HiDe prediction and records the fallback.
+For each other cell, use its dataset and backbone as `--dataset` and
+`--backbone`, update the manifest and checkpoint paths, and use fresh output
+directories. The presets are in [transfer.json](../configs/transfer.json).
+Omit `--variants full` to run the default selector controls. Use `--ids`
+only for a short RTP execution check. Paired evaluation requires full runs.
+
+### Paired transfer statistics
+
+Align the two runs by question ID, then compare RTP with native HiDe
+(Table A10). Several questions can refer to one image. Use `rgb_cluster`,
+the SHA-256 digest of the image dimensions and decoded RGB pixels, since
+filenames are assigned per question.
+
+```bash
+python experiments/transfer/align.py --cell tree_internvl3 \
+  --rtp-dir outputs/tree_internvl3 --hide-dir outputs/hide_tree_internvl3 \
+  --output outputs/tree_internvl3/paired.jsonl
+python experiments/statistics/summarize.py \
+  --input outputs/tree_internvl3/paired.jsonl \
+  --answer-key psp_answer --baseline-key hide_answer --group-key rgb_cluster \
+  --draws 20000 --output outputs/tree_internvl3/paired.json
+```
+
+The aligned fields are `base_answer`, `hide_answer`, `hide_psp_answer` and
+`psp_answer` (RTP). To score a single method, pass its field as `--answer-key`
+and omit `--baseline-key` and `--group-key`. The paired command reports the
+unadjusted sign-flip p-value for one comparison.
 
 ## Selection and Scoring Controls
 
@@ -393,7 +421,9 @@ python experiments/statistics/summarize.py \
 The paired analysis groups repeated questions by source image. For a replay
 with multiple conditions, use `--variant` to select one condition and set
 `--answer-key answer`. For transfer, dotted fields such as `arms.full.answer`
-and `arms.base.answer` are supported. `paired.py` also provides the bootstrap,
+and `arms.base.answer` are supported. Use
+[`--group-key rgb_cluster` for transfer](#paired-transfer-statistics).
+`paired.py` also provides the bootstrap,
 exact sign-flip and Holm functions for comparisons across aligned runs.
 
 Appendix C.5 uses 20,000 paired bootstrap draws for stage and transfer

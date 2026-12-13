@@ -27,7 +27,7 @@ def main():
     manifest=json.loads((ROOT/'manifest.json').read_text())
     existing=rows(ROOT/'results.jsonl');assert len(existing)==len({r['id'] for r in existing})
     done={r['id'] for r in existing}
-    status=dict(status='loading_model',expected=322,completed=len(done),last_seen=now(),pid=os.getpid(),base_answer_calls=0)
+    status=dict(status='loading_model',expected=len(manifest['rows']),completed=len(done),last_seen=now(),pid=os.getpid(),base_answer_calls=0)
     def stage(name,**kw):
         status.update(status=name,last_seen=now(),**kw);dump(ROOT/'state/progress.json',status)
     sys.path.insert(0,protocol['source_code'])
@@ -51,7 +51,7 @@ def main():
         if sid in done:continue
         stage('running',current_id=sid,substage='input')
         start=time.perf_counter();calls=[];sampledir=ROOT/'artifacts'/('sample_'+sid)
-        result=dict(id=sid,category=row['category'],gt=row['gt'],image=row['image'],image_sha256=row['image_sha256'],status='running',base_answer_calls=0)
+        result=dict(id=sid,cell=row['cell'],rgb_cluster=row['rgb_cluster'],category=row['category'],gt=row['gt'],image=row['image'],image_sha256=row['image_sha256'],status='running',base_answer_calls=0)
         try:
             assert sha(row['image'])==row['image_sha256']
             torch.cuda.empty_cache();torch.cuda.synchronize();torch.cuda.reset_peak_memory_stats()
@@ -92,11 +92,11 @@ def main():
         append(ROOT/'results.jsonl',result);done.add(sid)
         stage('running',completed=len(done),last_id=sid,last_seconds=round(time.perf_counter()-start,3),substage='saved')
         append(ROOT/'logs/heartbeat.jsonl',dict(time=now(),completed=len(done),last_id=sid,status=result['status']))
-        print(json.dumps(dict(completed=len(done),expected=322,id=sid,status=result['status'],answer=result['answer'],seconds=round(time.perf_counter()-start,3),base_answer_calls=0)),flush=True)
+        print(json.dumps(dict(completed=len(done),expected=len(manifest['rows']),id=sid,status=result['status'],answer=result['answer'],seconds=round(time.perf_counter()-start,3),base_answer_calls=0)),flush=True)
         gc.collect();torch.cuda.empty_cache()
     stage('gpu_complete',completed=len(done),substage='finished')
-    assert len(done)==322
-    print('HIDE_ONLY_COMPLETE322',flush=True)
+    assert done=={r['id'] for r in manifest['rows']}
+    print(f'HiDe complete: {len(done)} rows',flush=True)
 
 if __name__=='__main__':
     try:main()

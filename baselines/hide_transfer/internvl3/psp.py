@@ -29,7 +29,7 @@ def main():
     fronts={r['id']:r for r in read(ROOT/'frontends.jsonl')};baseline={r['id']:r for r in read(BASE/'results.jsonl')}
     old=read(ROOT/'results.jsonl');assert len(old)==len({r['id'] for r in old});done={r['id'] for r in old}
     obs_cache={(r['id'],r['observation']['entry_idx']):r['observation'] for r in read(ROOT/'observation_rows.jsonl')}
-    state=dict(status='loading_model',expected=322,completed=len(done),pid=os.getpid(),last_seen=now(),base_answer_calls=0)
+    state=dict(status='loading_model',expected=len(manifest['rows']),completed=len(done),pid=os.getpid(),last_seen=now(),base_answer_calls=0)
     def stage(name,**kw):state.update(status=name,last_seen=now(),**kw);dump(ROOT/'state/progress.json',state)
     from frontend import core,upstream,signature
     sys.path.insert(0,str(REL/'rtp/psp'))
@@ -67,7 +67,7 @@ def main():
         if sid in done:continue
         start=time.perf_counter();front=fronts[sid];base=baseline[sid]
         stage('running',current_id=sid,substage='input');gpu_observations=0;cache_hits=0
-        result=dict(id=sid,gt=m['gt'],category=m['category'],image_sha256=m['image_sha256'],base_answer_calls=0,baseline_answer=base['answer'],original_crop_parity=front.get('original_crop_parity'),roles=front['roles'],component_count=len(front['entries']))
+        result=dict(id=sid,cell=m['cell'],rgb_cluster=m['rgb_cluster'],gt=m['gt'],category=m['category'],image_sha256=m['image_sha256'],base_answer_calls=0,baseline_answer=base['answer'],original_crop_parity=front.get('original_crop_parity'),roles=front['roles'],component_count=len(front['entries']))
         try:
             assert sha(m['image'])==m['image_sha256'];torch.cuda.reset_peak_memory_stats()
             observations=[];cache={};entries=front['entries'];roles=front['roles']
@@ -115,10 +115,10 @@ def main():
         append(ROOT/'results.jsonl',result);done.add(sid)
         stage('running',completed=len(done),last_id=sid,substage='saved',last_seconds=round(time.perf_counter()-start,3))
         append(ROOT/'logs/heartbeat.jsonl',dict(time=now(),completed=len(done),id=sid,status=result['status']))
-        print(json.dumps(dict(completed=len(done),expected=322,id=sid,status=result['status'],psp_status=result.get('psp_status'),candidates=result['component_count'],selected=result.get('selected_component_count'),observation_forwards=gpu_observations,seconds=round(time.perf_counter()-start,2),base_answer_calls=0)),flush=True)
+        print(json.dumps(dict(completed=len(done),expected=len(manifest['rows']),id=sid,status=result['status'],psp_status=result.get('psp_status'),candidates=result['component_count'],selected=result.get('selected_component_count'),observation_forwards=gpu_observations,seconds=round(time.perf_counter()-start,2),base_answer_calls=0)),flush=True)
         gc.collect();torch.cuda.empty_cache()
-    stage('gpu_complete',completed=len(done),substage='finished');assert len(done)==322
-    print('HIDE_PSP_ONLY_COMPLETE322',flush=True)
+    stage('gpu_complete',completed=len(done),substage='finished');assert done=={r['id'] for r in manifest['rows']}
+    print(f'HiDe+PSP complete: {len(done)} rows',flush=True)
 
 if __name__=='__main__':
     try:main()

@@ -1,4 +1,4 @@
-# Install PyTorch and FlashAttention first as documented in ENVIRONMENT.md.
+# Install PyTorch before these packages and FlashAttention afterwards (see ENVIRONMENT.md).
 # These are the remaining packages in the frozen Python 3.10 environment.
 --extra-index-url https://download.pytorch.org/whl/cu121
 accelerate==1.0.0

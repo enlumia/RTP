@@ -8,6 +8,10 @@ Enzhao Li, Xing Wang, Yan Kou, and Zongben Xu
 
 RTP builds role-conditioned candidate crops with Hidden-State-Assisted Recall (HSAR), then selects a compact evidence packet with Posterior-Sufficient Pruning (PSP). The backbone stays frozen. Supported models are Qwen2.5-VL-7B, Qwen3-VL-8B and InternVL3-8B.
 
+[Extended paper and supplementary data](https://github.com/enlumia/RTP-Extended)
+
+To reproduce the full set of experiments, use the [main branch](https://github.com/enlumia/RTP/tree/main) and the [experiment instructions](experiments/README.md).
+
 ## Structure
 
 ```text

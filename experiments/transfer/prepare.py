@@ -4,6 +4,10 @@ import argparse,base64,csv,hashlib,json,re,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
 
+sys.path.insert(0, str(ROOT / 'experiments/common'))
+from transfer_inputs import check_clusters, frozen_rows, rgb_cluster
+
+
 def split_options(query):
     matches=list(re.finditer(r'(?m)^\s*([A-Z])[.)]\s+',query));options={}
     for j,m in enumerate(matches):
@@ -17,7 +21,7 @@ def main():
     p.add_argument('--source',type=Path,required=True,help='TreeBench.tsv or original ZoomBench test.parquet')
     p.add_argument('--output-dir',type=Path,required=True)
     a=p.parse_args()
-    expected=json.loads((ROOT/f'configs/{a.dataset}_manifest.json').read_text())['rows'];byid={str(r['id']):r for r in expected}
+    byid=frozen_rows(a.dataset)
     a.output_dir.mkdir(parents=True,exist_ok=True);images=a.output_dir/'images';images.mkdir(exist_ok=True)
     def source_rows():
         if a.dataset=='tree':
@@ -47,10 +51,11 @@ def main():
         image=images/(sid+'.img')
         if image.exists() and image.read_bytes()!=raw:raise FileExistsError(image)
         image.write_bytes(raw)
-        rows[sid]=dict(id=sid,Text=text,gt=gt,category=category,image=str(image.resolve()))
+        rows[sid]=dict(id=sid,Text=text,gt=gt,category=category,image=str(image.resolve()),rgb_cluster=rgb_cluster(image))
     if set(rows)!=set(byid):raise ValueError('Missing IDs: '+str(sorted(set(byid)-set(rows))))
+    check_clusters(a.dataset, rows.values())
     out=a.output_dir/'manifest.json'
     if out.exists():raise FileExistsError(out)
-    out.write_text(json.dumps(dict(dataset=a.dataset,rows=[rows[str(r['id'])] for r in expected]),ensure_ascii=False,indent=2)+'\n')
+    out.write_text(json.dumps(dict(dataset=a.dataset,rows=[rows[str(r['id'])] for r in byid.values()]),ensure_ascii=False,indent=2)+'\n')
     print('Prepared',len(rows),'verified rows:',out)
 if __name__=='__main__':main()
