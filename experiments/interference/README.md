@@ -5,9 +5,14 @@ that fixes the strict V* IDs, 224x224 crop geometry, prefix sizes, controls,
 and legal seeds. `summarize.py` computes means and sample standard deviations
 across complete seed-aligned runs.
 
-Use `../configs/interference_curve_strict169.json` for the real-crop curve and
-`../configs/interference_semantic_controls_strict169.json` for the k=5
-semantic controls. Run all three seeds for each protocol in separate output
-directories before aggregation. Commands are in the
+| Extended paper | Configuration | Distractors | Accuracy to report |
+| --- | --- | --- | --- |
+| Table A11 | [Full interference curve](../configs/interference_curve_full_strict169.json) | Every integer from 0 to 8 | 7B before and after PSP, with a shared clean baseline |
+| Table A12 | [Fixed-geometry controls](../configs/interference_semantic_controls_strict169.json) | 5 at matched locations | 7B before and after PSP for each crop type |
+| Table A18 | [Capacity comparison](../configs/interference_curve_strict169.json) (default) | 0, 2, 4, 6, 8 | 3B and 7B before PSP |
+
+Pass the configuration explicitly with `--config` for Table A11 or A12.
+Use a separate output directory for each configuration, checkpoint and seed.
+Run the commands in the
 [experiment guide](../README.md#fixed-evidence-interference-and-psp-purification)
-and run from the repository root.
+from the repository root.

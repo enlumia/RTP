@@ -203,29 +203,37 @@ Frozen configuration: [experiments/configs/validation_lambda_refcocoplus.json](c
 
 ## Fixed-Evidence Interference and PSP Purification
 
-The release contains two distinct frozen protocols. Both use the same strict
-169-example V* manifest embedded in their JSON configuration, fixed 224x224
-target and distractor crops, and seed-nested distractor prefixes. PSP receives
-no target/distractor identity and no answer information.
+The three experiments in the [extended paper](https://github.com/enlumia/RTP-Extended)
+use the same 169 V* questions, three seeds and 224 × 224 crops. For each
+question and seed, the first `k` distractors form a nested sequence. PSP
+receives neither the correct answer nor the target/distractor labels.
 
-The interference curve evaluates real distractors at the reported five prefix
-sizes. Run the three declared seeds and aggregate their means:
+### Table A11 — Full interference curve
+
+Use the [nine-point configuration](configs/interference_curve_full_strict169.json)
+with Qwen2.5-VL-7B to evaluate every `k` from 0 through 8. At `k=0` the
+runner copies the clean answer into both fields. Report it once as the
+shared baseline. For `k=1` through `8`, compare the per-seed accuracies
+with the [published CSV](https://github.com/enlumia/RTP-Extended/blob/main/data/random_crop_seed_accuracy.csv).
 
 ```bash
 for seed in 20260707 20260717 20260727; do
   python experiments/interference/run.py \
     --dataset-path /path/to/vstar.json --workspace-root /path/to/vstar-workspace \
-    --model-path /path/to/Qwen2.5-VL-checkpoint \
-    --config experiments/configs/interference_curve_strict169.json \
-    --output-dir outputs/interference_curve_seed_${seed} --seed ${seed}
+    --model-path /path/to/Qwen2.5-VL-7B-Instruct \
+    --config experiments/configs/interference_curve_full_strict169.json \
+    --output-dir outputs/a11_seed_${seed} --seed ${seed}
 done
 python experiments/interference/summarize.py \
-  --runs outputs/interference_curve_seed_20260707 outputs/interference_curve_seed_20260717 outputs/interference_curve_seed_20260727 \
-  --output outputs/interference_curve_summary.json
+  --runs outputs/a11_seed_20260707 outputs/a11_seed_20260717 outputs/a11_seed_20260727 \
+  --output outputs/a11_summary.json
 ```
 
-The semantic-control analysis evaluates the four counterfactual crop types at
-the fixed five-distractor point:
+### Table A12 — Fixed-geometry controls
+
+The [semantic controls](configs/interference_semantic_controls_strict169.json)
+hold the five distractor locations fixed and vary their content across
+real, blank, patch-shuffled and layout-matched donor crops.
 
 ```bash
 for seed in 20260707 20260717 20260727; do
@@ -240,8 +248,27 @@ python experiments/interference/summarize.py \
   --output outputs/interference_controls_summary.json
 ```
 
-Frozen configurations: `configs/interference_curve_strict169.json` and
-`configs/interference_semantic_controls_strict169.json`.
+### Table A18 — Model capacity under matched distractors
+
+The [five-point configuration](configs/interference_curve_strict169.json)
+remains the default when `--config` is omitted. It uses `k = 0, 2, 4, 6, 8`.
+Run both checkpoints with the same seeds and compare
+`before_accuracy_percent` (unpruned accuracy) at each value of `k`.
+
+```bash
+for size in 3B 7B; do
+  for seed in 20260707 20260717 20260727; do
+    python experiments/interference/run.py \
+      --dataset-path /path/to/vstar.json --workspace-root /path/to/vstar-workspace \
+      --model-path "/path/to/Qwen2.5-VL-${size}-Instruct" \
+      --config experiments/configs/interference_curve_strict169.json \
+      --output-dir "outputs/a18_${size}_seed_${seed}" --seed "${seed}"
+  done
+  python experiments/interference/summarize.py \
+    --runs "outputs/a18_${size}_seed_20260707" "outputs/a18_${size}_seed_20260717" "outputs/a18_${size}_seed_20260727" \
+    --output "outputs/a18_${size}_summary.json"
+done
+```
 
 ## Efficiency Aggregation
 
