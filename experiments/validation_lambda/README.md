@@ -1,34 +1,24 @@
 # RefCOCO+ Validation-Set Selection
 
-This experiment selects the HSAR residual-fusion coefficient on the public
-RefCOCO+ validation split. The data source, seed and parameter grid are listed
-in [the configuration](../configs/validation_lambda_refcocoplus.json).
+Tables A14 and A15 use 300 distinct images from RefCOCO+ validation. The
+[ID list](../configs/refcocoplus_validation_ids.csv) pairs each image with
+the question that supplies its first referring expression and target box.
+The three target-area strata contain 100 images each.
 
-## Sample selection
+## Paper split
 
-1. Group validation records by source image, retaining records with a nonempty
-   referring expression. Choose one record per image using the seed-controlled
-   hash order of image and question IDs, and use its first official expression.
-2. Compute the target bounding-box area divided by image area. Sort images by
-   this ratio and split them into three equal-sized groups: small, medium and
-   large. These are area-ratio terciles.
-3. Select 100 images from each group using a seed-controlled hash order,
-   producing 300 distinct validation images. Change `--seed` to select another
-   sample using the same procedure.
-
-Sampling starts from the public validation split. The script does not read an
-exclusion list or require any author-provided sample IDs.
-
-## Usage
-
-Download the two `val-*.parquet` files from the data revision linked in
-[data/README.md](../../data/README.md), then prepare the sample:
+Download both `val-*.parquet` files from the [pinned dataset revision](../../data/README.md#download-sources).
+Run from the repository root:
 
 ```bash
 python experiments/validation_lambda/prepare_manifest.py \
   --source-dir /path/to/refcocoplus-val-parquet \
-  --output-dir outputs/refcocoplus_dev300 --seed 123
+  --output-dir outputs/refcocoplus_dev300
 ```
+
+Preparation verifies the IDs, strata, expressions, boxes and image bytes
+against the [paper sample checksum](../configs/validation_lambda_refcocoplus.json).
+The output directory contains `manifest.json`, `protocol.json` and `images/`.
 
 Run stage-one localization on the resulting manifest:
 
@@ -52,3 +42,35 @@ This sweep evaluates localization only. It does not run PSP or final-answer
 decoding. The aggregation selects the coefficient using the harmonic mean of
 localization accuracy, target coverage and one minus the candidate-area ratio,
 with ties resolved by smaller area and then smaller coefficient.
+
+## Resampling
+
+To draw a different stratified sample from the public validation split,
+choose a seed and a separate directory:
+
+```bash
+python experiments/validation_lambda/prepare_manifest.py \
+  --source-dir /path/to/refcocoplus-val-parquet \
+  --output-dir outputs/refcoco_sample_42 --resample --seed 42
+```
+
+The sampler chooses one record per image by seeded hash order, ranks the
+images by target area relative to image area, and draws 100 images from
+each third. Use the resulting manifest and image directory for all three
+models. Results may differ from Tables A14 and A15.
+
+`--resample` uses seed 123 when no seed is given. For compatibility,
+supplying `--seed` alone also requests resampling. Omit both flags to
+reproduce the paper split.
+
+## Resuming and aggregating
+
+Repeat the same localization command with `--resume` to continue a run.
+The runner checks the checkpoint, manifest, selected images, preset and
+lambda grid before loading the model. Use a fresh output directory for
+changed inputs or older runs without these checks.
+
+The summary requires one complete run per backbone, with 300 distinct
+images, matching question IDs, target annotations and the same lambda
+values across all three runs. Keep each run's `config.json` alongside
+`results.jsonl`.

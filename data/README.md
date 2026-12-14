@@ -47,7 +47,8 @@ analysis entrypoints expect the following external inputs:
 - The validation-set lambda-selection scripts use the public RefCOCO+
   validation parquet files from the repository and commit recorded in
   `experiments/configs/validation_lambda_refcocoplus.json`. The manifest builder
-  creates the fixed 300-image external validation subset locally.
+  looks up the [300 published image and question IDs](../experiments/configs/refcocoplus_validation_ids.csv)
+  and extracts the corresponding images and annotations locally.
 - PSP ablation replay takes an RTP `results.jsonl` produced by the artifact;
   candidate boxes and isolated-crop observations are loaded from that run rather
   than recomputed or altered by the selector comparison.

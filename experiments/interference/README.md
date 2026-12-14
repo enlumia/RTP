@@ -13,6 +13,12 @@ across complete seed-aligned runs.
 
 Pass the configuration explicitly with `--config` for Table A11 or A12.
 Use a separate output directory for each configuration, checkpoint and seed.
+To resume, repeat the original command with `--resume`. The checkpoint,
+seed, protocol, selected questions, image and target data, optional role
+mapping and controls must match. The selected questions determine the
+donor images. Use a fresh directory for changed inputs or runs saved
+without these checks.
+
 Run the commands in the
 [experiment guide](../README.md#fixed-evidence-interference-and-psp-purification)
 from the repository root.

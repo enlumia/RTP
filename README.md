@@ -182,10 +182,9 @@ outputs. Experiment-specific commands are in the [experiment guide](experiments/
 
 ## Random seeds
 
-RefCOCO+ validation sampling defaults to seed `123`. It selects a fresh
-300-image stratified sample from the public validation split; it does not
-require the authors' original image IDs or exclusions. Its selected images,
-validation metrics and selected coefficient can differ from the paper run.
+The RefCOCO+ validation run uses the [300 image and question IDs from the paper](experiments/configs/refcocoplus_validation_ids.csv) by default.
+For a new stratified sample, use [`--resample`](experiments/validation_lambda/README.md#resampling)
+with an optional seed. The selected coefficient can vary across samples.
 
 | Run | Seed setting |
 |---|---|

@@ -21,7 +21,7 @@ reuse its candidate boxes and isolated-crop observations:
 | [Localization](#localization-analysis) | RTP run and V* sidecar boxes | CPU evaluation |
 | [Threshold/capacity](#attention-only-threshold-sweep-and-frozen-lpd-capacity-control) | V* and checkpoint | GPU inference, then crop replay |
 | [Lambda sensitivity](#lambda-sensitivity) | V* and checkpoint | GPU inference |
-| [Lambda selection](#validation-set-lambda-selection) | Public RefCOCO+ validation data | CPU sampling, then GPU localization |
+| [Lambda selection](#validation-set-lambda-selection) | Public RefCOCO+ validation data | CPU preparation, then GPU localization |
 | [Interference](#fixed-evidence-interference-and-psp-purification) | V* images, sidecar boxes and checkpoint | GPU inference |
 | [Efficiency](#efficiency-aggregation) | Completed RTP run | CPU aggregation |
 | [Transfer](#fixed-preset-transfer) | Prepared ZoomBench/TreeBench manifest and checkpoint | GPU inference |
@@ -181,13 +181,15 @@ Repeat with `--backbone internvl3` and its checkpoint. Frozen configurations:
 
 ## Validation-Set Lambda Selection
 
-This is strictly stage-one localization on an external RefCOCO+ validation
-manifest: no answer decoding, crop observation, or PSP call is made.
+Tables A14 and A15 use one referring expression per image for stage-one
+localization. By default the script looks up the [300 fixed records](configs/refcocoplus_validation_ids.csv)
+in RefCOCO+ validation. To select a different set, see
+[resampling](validation_lambda/README.md#resampling).
 
 ```bash
 python experiments/validation_lambda/prepare_manifest.py \
   --source-dir /path/to/refcocoplus-val-parquet \
-  --output-dir outputs/refcocoplus_dev300 --seed 123
+  --output-dir outputs/refcocoplus_dev300
 
 python experiments/validation_lambda/run.py --backbone qwen25 \
   --model-path /path/to/Qwen2.5-VL-7B-Instruct \
@@ -199,7 +201,10 @@ python experiments/validation_lambda/summarize.py \
   --output outputs/refcocoplus_lambda_summary.json
 ```
 
-Frozen configuration: [experiments/configs/validation_lambda_refcocoplus.json](configs/validation_lambda_refcocoplus.json).
+Use the same manifest and lambda grid for all three models. To continue an
+interrupted run, repeat its command with `--resume`. See the
+[validation protocol](validation_lambda/README.md) and
+[frozen configuration](configs/validation_lambda_refcocoplus.json).
 
 ## Fixed-Evidence Interference and PSP Purification
 

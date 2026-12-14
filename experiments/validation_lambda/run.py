@@ -4,10 +4,8 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib.util
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -18,10 +16,11 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 RELEASE_ROOT = HERE.parents[1]
-for directory in (RELEASE_ROOT / "rtp" / "hsar",):
+for directory in (RELEASE_ROOT / "rtp" / "hsar", HERE.parent / "common"):
     if str(directory) not in sys.path:
         sys.path.insert(0, str(directory))
 from hsar_core import component_boxes, semantic_residual_fusion
+from run_identity import checkpoint_identity, sha256, start_run
 
 
 PRESETS = {
@@ -122,19 +121,31 @@ def main() -> None:
     if not args.model_path.exists():
         raise FileNotFoundError(args.model_path)
     lambdas = [float(value) for value in args.lambdas.split(",") if value.strip()]
-    if not lambdas or len(set(lambdas)) != len(lambdas) or any(value < 0.0 or value > 1.0 for value in lambdas):
+    if not lambdas or len(set(lambdas)) != len(lambdas) or any(not 0.0 <= value <= 1.0 for value in lambdas):
         raise ValueError("--lambdas must be distinct values in [0,1]")
     manifest = json.loads(args.manifest.read_text(encoding="utf-8"))
     wanted = None if args.ids == "all" else {part.strip() for part in args.ids.split(",") if part.strip()}
     manifest = [row for row in manifest if wanted is None or str(row["id"]) in wanted]
-    args.output_dir.mkdir(parents=True, exist_ok=True)
+    by_id = {str(r["id"]): r for r in manifest}
+    if not manifest or len(by_id) != len(manifest) or (wanted is not None and set(by_id) != wanted):
+        parser.error("Expected one manifest record per requested ID")
+    images = {sid: sha256(args.image_root / row["image"]) for sid, row in by_id.items()}
+    config = {
+        "backbone": args.backbone, "preset": PRESETS[args.backbone], "lambdas": lambdas,
+        "manifest": str(args.manifest.resolve()), "manifest_sha256": sha256(args.manifest),
+        "checkpoint": checkpoint_identity(args.model_path), "stage1_only": True,
+        "image_sha256": images,
+    }
+    existing = start_run(args.output_dir, config, args.resume)
+    for sid, result in existing.items():
+        if (sid not in by_id or result.get("backbone") != args.backbone
+                or result.get("image_sha256") != images[sid]
+                or any(result.get(k) != v for k, v in by_id[sid].items())
+                or set(result["lambda_results"]) != {str(x) for x in lambdas}):
+            raise ValueError(f"Saved validation result differs from this run: {sid}")
+    if len(existing) == len(manifest):
+        return
     results_path = args.output_dir / "results.jsonl"
-    existing = {}
-    if args.resume and results_path.exists():
-        existing = {str(json.loads(line)["id"]): json.loads(line) for line in results_path.read_text(encoding="utf-8").splitlines() if line}
-    elif results_path.exists():
-        raise FileExistsError("Output exists; use --resume or choose a new directory")
-    (args.output_dir / "config.json").write_text(json.dumps({"backbone": args.backbone, "preset": PRESETS[args.backbone], "lambdas": lambdas, "manifest": str(args.manifest), "stage1_only": True}, indent=2) + "\n", encoding="utf-8")
     extractor = Extractor(args.backbone, args.model_path)
     with results_path.open("a", encoding="utf-8") as handle:
         for row in manifest:
@@ -151,8 +162,9 @@ def main() -> None:
                 fused = semantic_residual_fusion(attention, semantic, lam)
                 grid, raw_count = component_boxes(fused, PRESETS[args.backbone]["alpha"], top_n=100)
                 boxes = [[round(x0 / fused.shape[1] * row["width"]), round(y0 / fused.shape[0] * row["height"]), round(x1 / fused.shape[1] * row["width"]), round(y1 / fused.shape[0] * row["height"])] for x0, y0, x1, y1 in grid]
-                outcomes[f"{lam:.1f}"] = {"boxes": boxes, "raw_region_count_before_top100": raw_count, "metrics": metrics(row["gt_box_xyxy"], boxes, row["width"], row["height"])}
-            record = {**row, "map_cache": str(cache), "lambda_results": outcomes}
+                outcomes[str(lam)] = {"boxes": boxes, "raw_region_count_before_top100": raw_count, "metrics": metrics(row["gt_box_xyxy"], boxes, row["width"], row["height"])}
+            record = {**row, "backbone": args.backbone, "image_sha256": images[identifier],
+                      "map_cache": str(cache), "lambda_results": outcomes}
             handle.write(json.dumps(record, ensure_ascii=False) + "\n")
             handle.flush()
 

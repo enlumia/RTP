@@ -25,7 +25,8 @@ for directory in (RELEASE_ROOT / "experiments" / "common", RELEASE_ROOT / "rtp" 
         sys.path.insert(0, str(directory))
 
 from hsar_core import LOCATOR_ENTITY_PROMPT, parse_entity_list, question_without_choices
-from json_io import append_jsonl, read_json, read_jsonl, write_json
+from json_io import append_jsonl, read_json
+from run_identity import checkpoint_identity, sha256, start_run
 from psp_selector import option_null_observation_prompt, presence_observation_prompt, select_posterior_sufficient_pruning
 from rtp_runtime import option_letters, parse_answer_letter, resolve_vstar_image
 from rtp_runner import Qwen25Adapter, load_model, messages
@@ -108,13 +109,13 @@ def main() -> None:
     controls = tuple(
         part.strip() for part in (args.controls or ",".join(spec["controls"])).split(",") if part.strip()
     )
-    if not controls or any(control not in CONTROLS for control in controls):
+    if not controls or len(set(controls)) != len(controls) or any(control not in CONTROLS for control in controls):
         raise ValueError(f"--controls must be a subset of {CONTROLS}")
     undeclared = set(controls) - set(spec["controls"])
     if undeclared:
         raise ValueError(f"--controls includes values not declared by the frozen config: {sorted(undeclared)}")
     k_values = sorted({int(value) for value in spec["k_values"]})
-    if not k_values or any(value < 0 or value > 8 for value in k_values):
+    if not k_values or len(k_values) != len(spec["k_values"]) or any(value < 0 or value > 8 for value in k_values):
         raise ValueError("config k_values must be distinct values in [0, 8]")
     max_k = max(k_values)
     crop_side = int(spec["crop_side"])
@@ -130,24 +131,33 @@ def main() -> None:
         raise ValueError("--ids must be a subset of the frozen strict-set IDs")
     items = load_items(args.dataset_path, args.workspace_root, requested_ids)
     found_ids = {item["id"] for item in items}
-    if found_ids != requested_ids:
+    if not items or found_ids != requested_ids or len(items) != len(found_ids):
         raise ValueError("The supplied V* dataset does not contain every requested strict-set ID")
     if len(items) < 2 and "layout_matched" in controls:
         raise ValueError("layout-matched controls require at least two samples")
-    args.output_dir.mkdir(parents=True, exist_ok=True)
-    result_path = args.output_dir / "results.jsonl"
-    if result_path.exists() and not args.resume:
-        raise FileExistsError("Output exists; use --resume or choose a new directory")
-    completed = read_jsonl(result_path, key="run_key") if args.resume else {}
-    write_json(args.output_dir / "config.json", {
+    by_id = {item["id"]: item for item in items}
+    config = {
         "experiment": spec["experiment"], "frozen_protocol": spec,
-        "dataset": str(args.dataset_path), "seed": args.seed, "crop_side": crop_side,
-        "k_values": k_values, "controls": controls, "selection_uses_target_identity": False,
-        "selection_uses_answer": False, "model": str(args.model_path),
-    })
+        "dataset": str(args.dataset_path.resolve()), "dataset_sha256": sha256(args.dataset_path),
+        "seed": args.seed, "crop_side": crop_side, "k_values": k_values, "controls": list(controls),
+        "checkpoint": checkpoint_identity(args.model_path), "model": str(args.model_path.resolve()),
+        "entities_sha256": sha256(args.entities_json) if args.entities_json else None,
+        "image_sha256": {sid: sha256(Path(item["image"])) for sid, item in by_id.items()},
+        "target_boxes": {sid: item["target_boxes"] for sid, item in by_id.items()},
+        "selection_uses_target_identity": False, "selection_uses_answer": False,
+    }
+    completed = start_run(args.output_dir, config, args.resume, key="run_key")
+    for key, result in completed.items():
+        sid, control, k = str(result["id"]), result["control"], result["k"]
+        if (sid not in by_id or control not in controls or k not in k_values
+                or key != f"{sid}:{control}:{k}" or result["seed"] != args.seed
+                or result["gt"] != by_id[sid]["gt"]):
+            raise ValueError(f"Saved interference result differs from this run: {key}")
+    if len(completed) == len(items) * len(controls) * len(k_values):
+        return
+    result_path = args.output_dir / "results.jsonl"
     model, processor = load_model(str(args.model_path), 16384)
     adapter = Qwen25Adapter(model, processor)
-    by_id = {item["id"]: item for item in items}
     ordered_ids = sorted(by_id, key=lambda value: (0, int(value)) if value.isdigit() else (1, value))
     donor = {sample_id: by_id[ordered_ids[(position + 1) % len(ordered_ids)]]["image"] for position, sample_id in enumerate(ordered_ids)}
     for item in items:
